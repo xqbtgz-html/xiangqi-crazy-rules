@@ -1,0 +1,58 @@
+name: Publish all versions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-all-versions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download all-versions archive
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 5 -A "Mozilla/5.0" -o /tmp/all.zip "https://aka.doubaocdn.com/s/j5VZTte2Lu"
+          ls -lh /tmp/all.zip
+          mkdir -p /tmp/extract
+          unzip -q /tmp/all.zip -d /tmp/extract
+          ls -la /tmp/extract | head -20
+
+      - name: Commit all version source files
+        run: |
+          set -euo pipefail
+          cp -a /tmp/extract/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit"
+          else
+            git commit -m "发布全版本源码：普通版 v404–v414.0 beta-8，重制版 v1.0–v2.1 Snapshot-8"
+            git push origin HEAD:main
+          fi
+
+      - name: Create GitHub Release with one zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cp /tmp/all.zip "./象棋变态规则_全版本源码合集.zip"
+          TAG="all-versions-v414.0-beta-8"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "./象棋变态规则_全版本源码合集.zip" --clobber
+          else
+            gh release create "$TAG" "./象棋变态规则_全版本源码合集.zip" \
+              --title "象棋变态规则 全版本源码合集（普通版 v404–v414.0 beta-8 / 重制版 v1.0–v2.1 Snapshot-8）" \
+              --notes-file VERSION_INDEX.md
+          fi
