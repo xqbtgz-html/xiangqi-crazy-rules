@@ -1,0 +1,27 @@
+name: Fix release asset name
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fix-asset-name.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix-asset:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rename release zip asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/asset
+          gh release download all-versions-v414.0-beta-8 --repo "$GITHUB_REPOSITORY" --pattern '_.zip' --dir /tmp/asset
+          mv /tmp/asset/_.zip /tmp/asset/xiangqi-crazy-rules-all-versions-v414.0-beta-8.zip
+          ls -lh /tmp/asset
+          gh release upload all-versions-v414.0-beta-8 /tmp/asset/xiangqi-crazy-rules-all-versions-v414.0-beta-8.zip --repo "$GITHUB_REPOSITORY" --clobber
+          gh release delete-asset all-versions-v414.0-beta-8 '_.zip' --repo "$GITHUB_REPOSITORY" -y
