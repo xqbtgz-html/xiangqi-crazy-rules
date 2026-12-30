@@ -1,7 +1,7 @@
 # 《象棋变态规则》版本索引
 
-- 普通版：65 个文件（v404–v414.0 beta-8）
-- 重制版：66 个文件（v1.0–v2.1 Snapshot-8）
+- 普通版：66 个文件（v404–v414.0 beta-9）
+- 重制版：67 个文件（v1.0–v2.1 Snapshot-9）
 - 缺失：v400、v401、v402、v403 本地无独立文件
 
 ## 普通版 normal/
@@ -73,6 +73,7 @@
 | `normal/象棋变态规则版_v414.0-beta-6.html` | 5554991 |
 | `normal/象棋变态规则版_v414.0-beta-7.html` | 5565187 |
 | `normal/象棋变态规则版_v414.0-beta-8.html` | 5567508 |
+| `normal/象棋变态规则版_v414.0-beta-9.html` | 5570450 |
 
 ## 重制版 remake/
 
@@ -144,10 +145,11 @@
 | `remake/象棋变态规则版_v2.1-Snapshot-6重制版.html` | 5625634 |
 | `remake/象棋变态规则版_v2.1-Snapshot-7重制版.html` | 5636056 |
 | `remake/象棋变态规则版_v2.1-Snapshot-8重制版.html` | 5638593 |
+| `remake/象棋变态规则版_v2.1-Snapshot-9重制版.html` | 5641728 |
 
 ## 站点 support/
 
 | 文件 | 大小 (bytes) |
 | --- | ---: |
-| `support/象棋变态规则Bug站.html` | 481243 |
-| `support/象棋变态规则wiki.html` | 384533 |
+| `support/象棋变态规则Bug站.html` | 481490 |
+| `support/象棋变态规则wiki.html` | 386636 |
