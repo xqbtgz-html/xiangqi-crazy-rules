@@ -1,0 +1,37 @@
+name: sync-wordchess-release
+on:
+  push:
+    paths:
+      - '.github/workflows/wordchess-sync.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply delta and push
+        run: |
+          set -e
+          curl -L --fail -o /tmp/delta.zip "https://aka.doubaocdn.com/s/LGtJJJUC1V"
+          unzip -o /tmp/delta.zip -d .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish v414.0-rc-3 / v2.1pre-3 word chess style" || true
+          git push origin HEAD:main
+      - name: Rebuild full archive and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/old /tmp/full
+          gh release download all-versions-v414.0-rc-2 --repo xqbtgz-html/xiangqi-crazy-rules --pattern "*.zip" --dir /tmp/old
+          unzip -q /tmp/old/xiangqi-crazy-rules-all-versions-v414.0-rc-2.zip -d /tmp/full
+          unzip -qo /tmp/delta.zip -d /tmp/full
+          cd /tmp/full
+          zip -qr /tmp/xiangqi-crazy-rules-all-versions-v414.0-rc-3.zip .
+          ls -lh /tmp/xiangqi-crazy-rules-all-versions-v414.0-rc-3.zip
+          gh release create all-versions-v414.0-rc-3 /tmp/xiangqi-crazy-rules-all-versions-v414.0-rc-3.zip --repo xqbtgz-html/xiangqi-crazy-rules --title "All versions — v414.0-rc-3 / v2.1pre-3" --notes "《象棋变态规则》v414.0-rc-3 / v2.1pre-3 字棋版全版本源码合集（143 个文件：普通版 69 + 重制版 70 + 站点 2 + 说明/索引 2）。新增 ♔ 国际象棋字棋样式：国际象棋 → 🎨 棋子样式（主题）把标准切换到「字」，棋子显示为王 / 后 / 车 / 象 / 马 / 兵，黑方同样显示对应汉字；只改变外观，不影响规则 / FEN。保留 🎆 2026→2027 跨年活动与 34 种语言、成就、商店等全部功能；全程无音效。"
