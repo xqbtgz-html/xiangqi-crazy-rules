@@ -1,3 +1,4 @@
+# v414.0-rc-3 / v2.1pre-3 word chess sync
 name: sync-wordchess-release
 on:
   push:
