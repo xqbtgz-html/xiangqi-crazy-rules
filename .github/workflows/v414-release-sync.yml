@@ -1,0 +1,37 @@
+name: sync-v414-release
+on:
+  push:
+    paths:
+      - '.github/workflows/v414-release-sync.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply delta and push
+        run: |
+          set -e
+          curl -L --fail -o /tmp/delta.zip "https://aka.doubaocdn.com/s/oNRnkhwdUk"
+          unzip -o /tmp/delta.zip -d .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish v414.0 / v2.1rc-1 three half-finished languages" || true
+          git push origin HEAD:main
+      - name: Rebuild full archive and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/old /tmp/full
+          gh release download all-versions-v414.0-rc-6 --repo xqbtgz-html/xiangqi-crazy-rules --pattern "*.zip" --dir /tmp/old
+          unzip -q /tmp/old/xiangqi-crazy-rules-all-versions-v414.0-rc-6.zip -d /tmp/full
+          unzip -qo /tmp/delta.zip -d /tmp/full
+          cd /tmp/full
+          zip -qr /tmp/xiangqi-crazy-rules-all-versions-v414.0.zip .
+          ls -lh /tmp/xiangqi-crazy-rules-all-versions-v414.0.zip
+          gh release create all-versions-v414.0 /tmp/xiangqi-crazy-rules-all-versions-v414.0.zip --repo xqbtgz-html/xiangqi-crazy-rules --title "All versions — v414.0 / v2.1rc-1" --notes "《象棋变态规则》v414.0 正式版 / v2.1rc-1 重制版全版本源码合集（151 个文件：普通版 73 + 重制版 74 + 站点 2 + 说明/索引 2）。新增三种半成品语言：喵语（繁体中文，转繁体后句尾加「喵～」）、海盗语（英文海盗腔词表 +「, arr!」）、颠倒英文（按颠倒字母表逐字替换，大写 B / Q 保留原样），均带 🧪，设置 → 语言可选并持久化，语言总数 34 → 37；保留 设置 → 画质 9 档与图片预览、2027 元旦活动（至 2027-01-04 00:00）、国际象棋字棋、成就「e4!」「e5!」（44 项）、改性别卡、军棋扩展包等全部功能；全程无音效。"
