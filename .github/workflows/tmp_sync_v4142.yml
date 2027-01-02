@@ -1,0 +1,83 @@
+name: Sync v414.2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply delta and push repo
+        run: |
+          set -e
+          curl -L --fail --retry 3 -o /tmp/delta.zip "https://aka.doubaocdn.com/s/EflnD3s8It"
+          rm -rf /tmp/delta && mkdir -p /tmp/delta
+          unzip -q /tmp/delta.zip -d /tmp/delta
+          mkdir -p normal remake support
+          cp -f /tmp/delta/normal/* normal/
+          cp -f /tmp/delta/remake/* remake/
+          cp -f /tmp/delta/support/* support/
+          cp -f /tmp/delta/README.md README.md
+          cp -f /tmp/delta/VERSION_INDEX.md VERSION_INDEX.md
+          test -f "normal/象棋变态规则版_v414.2.html"
+          test -f "remake/象棋变态规则版_v2.1.1重制版.html"
+          grep -q 'v414.2' README.md
+          grep -q 'v2.1.1' README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish v414.2 / v2.1.1 language residual fix [skip ci]"
+          git push origin HEAD:main
+      - name: Build release zip from previous release + delta
+        run: |
+          set -e
+          mkdir -p /tmp/base
+          curl -L --fail --retry 3 -o /tmp/base/v4141.zip "https://github.com/xqbtgz-html/xiangqi-crazy-rules/releases/download/all-versions-v414.1/xiangqi-crazy-rules-all-versions-v414.1.zip"
+          ls -l /tmp/base/v4141.zip /tmp/delta.zip
+          python3 - /tmp/base/v4141.zip /tmp/delta.zip /tmp/release.zip <<'PY'
+          import sys, zipfile
+          base, delta, out = sys.argv[1], sys.argv[2], sys.argv[3]
+          with zipfile.ZipFile(base) as zb, zipfile.ZipFile(delta) as zd:
+              dnames = set(zd.namelist())
+              print('base entries', len(zb.namelist()), 'delta files', len(dnames))
+              with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zo:
+                  for info in zb.infolist():
+                      if info.is_dir() or info.filename in dnames:
+                          continue
+                      zo.writestr(info, zb.read(info.filename))
+                  for info in zd.infolist():
+                      if info.is_dir():
+                          continue
+                      zo.writestr(info, zd.read(info.filename))
+          with zipfile.ZipFile(out) as z:
+              names = z.namelist()
+              print('release files', len(names))
+              assert len(names) == 167 and len(set(names)) == 167, (len(names), len(set(names)))
+              assert sum(n.startswith('normal/') for n in names) == 81
+              assert sum(n.startswith('remake/') for n in names) == 82
+              assert sum(n.startswith('support/') for n in names) == 2
+              assert z.testzip() is None
+              print('release zip ok:', len(names))
+          PY
+          cp /tmp/release.zip /tmp/xiangqi-crazy-rules-all-versions-v414.2.zip
+      - name: Create or update github release asset
+        run: |
+          set -e
+          ASSET=/tmp/xiangqi-crazy-rules-all-versions-v414.2.zip
+          if gh release view all-versions-v414.2 >/dev/null 2>&1; then
+            gh release upload all-versions-v414.2 "$ASSET" --clobber
+          else
+            gh release create all-versions-v414.2 "$ASSET" \
+              --title "All versions — v414.2 / v2.1.1" \
+              --notes "《象棋变态规则》v414.2 全语言安全版 / v2.1.1 重制版全版本源码合集（167 个文件：普通版 81 + 重制版 82 + 站点 2 + 说明/索引 2）。本轮修复切换语言后残留旧语言文字 Bug（主线 BUG-0128 / 重制线 RESET-RC4-0078）：设置页「💾 存档管理」按钮加入 applyStaticLang 持续刷新，English / 盲文 / 颠倒英文 / 海盗语下不再保留旧语言或旧盲文点；构建说明 #buildStamp 整句走 localizeText 完整翻译，English 下无中文残留。回归测试约 311 项全部通过；Wiki、Bug 站（2.43，主线 128 条 / 重制线 78 条）与开发者数据版（独立 zt408dev: 命名空间 + 开发者 SEAL）同步更新。"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
