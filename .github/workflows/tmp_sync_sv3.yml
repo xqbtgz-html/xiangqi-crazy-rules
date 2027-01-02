@@ -46,10 +46,10 @@ jobs:
           base, delta, out = sys.argv[1], sys.argv[2], sys.argv[3]
           with zipfile.ZipFile(base) as zb, zipfile.ZipFile(delta) as zd:
               dnames = set(zd.namelist())
-              print('base files', len(zb.namelist()), 'delta files', len(dnames))
+              print('base entries', len(zb.namelist()), 'delta files', len(dnames))
               with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zo:
                   for info in zb.infolist():
-                      if info.filename in dnames:
+                      if info.is_dir() or info.filename in dnames:
                           continue
                       zo.writestr(info, zb.read(info.filename))
                   for info in zd.infolist():
