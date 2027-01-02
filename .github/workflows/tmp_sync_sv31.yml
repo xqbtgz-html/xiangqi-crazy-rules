@@ -1,0 +1,85 @@
+name: Sync v414.0 sv-3-1
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply delta and push repo
+        run: |
+          set -e
+          curl -L --fail --retry 3 -o /tmp/delta.zip "https://aka.doubaocdn.com/s/Ro4GHJFAez"
+          rm -rf /tmp/delta && mkdir -p /tmp/delta
+          unzip -q /tmp/delta.zip -d /tmp/delta
+          mkdir -p normal remake support
+          cp -f /tmp/delta/normal/* normal/
+          cp -f /tmp/delta/remake/* remake/
+          cp -f /tmp/delta/support/* support/
+          cp -f /tmp/delta/README.md README.md
+          cp -f /tmp/delta/VERSION_INDEX.md VERSION_INDEX.md
+          test -f "normal/象棋变态规则版_v414.0_sv-3-1.html"
+          test -f "remake/象棋变态规则版_v2.1rc-4-1重制版.html"
+          grep -q 'v414.0 sv-3-1' README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish v414.0 sv-3-1 / v2.1rc-4-1 save slot chooser fix [skip ci]" || true
+          git push origin HEAD:main || true
+      - name: Build release zip from previous release + delta
+        run: |
+          set -e
+          mkdir -p /tmp/base
+          curl -L --fail --retry 3 -o /tmp/base/sv3.zip "https://github.com/xqbtgz-html/xiangqi-crazy-rules/releases/download/all-versions-v414.0-sv-3/xiangqi-crazy-rules-all-versions-v414.0-sv-3.zip"
+          ls -l /tmp/base/sv3.zip /tmp/delta.zip
+          python3 - /tmp/base/sv3.zip /tmp/delta.zip /tmp/release.zip <<'PY'
+          import sys, zipfile
+          base, delta, out = sys.argv[1], sys.argv[2], sys.argv[3]
+          with zipfile.ZipFile(base) as zb, zipfile.ZipFile(delta) as zd:
+              dnames = set(zd.namelist())
+              print('base entries', len(zb.namelist()), 'delta files', len(dnames))
+              with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zo:
+                  for info in zb.infolist():
+                      if info.is_dir() or info.filename in dnames:
+                          continue
+                      zo.writestr(info, zb.read(info.filename))
+                  for info in zd.infolist():
+                      if info.is_dir():
+                          continue
+                      zo.writestr(info, zd.read(info.filename))
+          with zipfile.ZipFile(out) as z:
+              names = z.namelist()
+              print('release files', len(names))
+              assert len(names) == 159 and len(set(names)) == 159, (len(names), len(set(names)))
+              assert sum(n.startswith('normal/') for n in names) == 77
+              assert sum(n.startswith('remake/') for n in names) == 78
+              assert sum(n.startswith('support/') for n in names) == 2
+              assert z.testzip() is None
+              print('release zip ok:', len(names))
+          PY
+          cp /tmp/release.zip /tmp/xiangqi-crazy-rules-all-versions-v414.0-sv-3-1.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Create or update github release asset
+        run: |
+          set -e
+          ASSET=/tmp/xiangqi-crazy-rules-all-versions-v414.0-sv-3-1.zip
+          if gh release view all-versions-v414.0-sv-3-1 >/dev/null 2>&1; then
+            gh release upload all-versions-v414.0-sv-3-1 "$ASSET" --clobber
+            gh release delete-asset all-versions-v414.0-sv-3-1 release.zip -y || true
+          else
+            gh release create all-versions-v414.0-sv-3-1 "$ASSET" \
+              --title "All versions — v414.0 sv-3-1 / v2.1rc-4-1" \
+              --notes "《象棋变态规则》v414.0 sv-3-1 正式版 / v2.1rc-4-1 重制版全版本源码合集（159 个文件：普通版 77 + 重制版 78 + 站点 2 + 说明/索引 2）。修复五存档槽选择界面：已有数据的存档如实显示玩家名 / 金币与「载入 / 切换」，只有真正空存档才显示「新存档 · 空存档」，不再把已有存档误标成新存档；清空存档 1 时只删自身数据不误删其它存档；旧版克隆槽再次清理；重载增加 history.go(0) / hashchange 兜底。保留三种半成品语言（喵语（繁体中文）/ 海盗语 / 颠倒英文，37 种语言）、设置 → 画质（图片预览 + 9 档，含超级4K）、2027 元旦活动（至 2027-01-04 00:00）、国际象棋字棋、成就「e4!」「e5!」（44 项）、改性别卡、军棋扩展包等全部功能；全程无音效。"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
