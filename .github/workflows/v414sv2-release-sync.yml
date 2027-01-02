@@ -1,0 +1,37 @@
+name: sync-v414sv2-release
+on:
+  push:
+    paths:
+      - '.github/workflows/v414sv2-release-sync.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply delta and push
+        run: |
+          set -e
+          curl -L --fail -o /tmp/delta.zip "https://aka.doubaocdn.com/s/a6Sj6MRShq"
+          unzip -o /tmp/delta.zip -d .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish v414.0 sv-2 / v2.1rc-3 save slot fix" || true
+          git push origin HEAD:main
+      - name: Rebuild full archive and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/old /tmp/full
+          gh release download all-versions-v414.0-sv-1 --repo xqbtgz-html/xiangqi-crazy-rules --pattern "*.zip" --dir /tmp/old
+          unzip -q /tmp/old/xiangqi-crazy-rules-all-versions-v414.0-sv-1.zip -d /tmp/full
+          unzip -qo /tmp/delta.zip -d /tmp/full
+          test "$(find /tmp/full -type f | wc -l)" -eq 155
+          cd /tmp/full
+          zip -qr /tmp/xiangqi-crazy-rules-all-versions-v414.0-sv-2.zip .
+          gh release create all-versions-v414.0-sv-2 /tmp/xiangqi-crazy-rules-all-versions-v414.0-sv-2.zip --repo xqbtgz-html/xiangqi-crazy-rules --title "All versions — v414.0 sv-2 / v2.1rc-3" --notes "《象棋变态规则》v414.0 sv-2 正式版 / v2.1rc-3 重制版全版本源码合集（155 个文件：普通版 75 + 重制版 76 + 站点 2 + 说明/索引 2）。修复五存档槽：进入新存档后完全没有数据（不再继承当前存档数据），进入以前保存过的存档时恢复该存档原本数据；旧版 bug 克隆到其它槽的重复数据升级后自动清空，存档 1 旧数据保留；保留 5 个存档槽与设置 → 存档管理。保留三种半成品语言（喵语（繁体中文）/ 海盗语 / 颠倒英文，37 种语言）、设置 → 画质（图片预览 + 9 档，含超级4K）、2027 元旦活动（至 2027-01-04 00:00）、国际象棋字棋、成就「e4!」「e5!」（44 项）、改性别卡、军棋扩展包等全部功能；全程无音效。"
