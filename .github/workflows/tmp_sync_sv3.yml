@@ -33,19 +33,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Publish v414.0 sv-3 / v2.1rc-4 save slot refresh fix" || true
-          git push origin HEAD:main
+          git commit -m "Publish v414.0 sv-3 / v2.1rc-4 save slot refresh fix [skip ci]" || true
+          git push origin HEAD:main || true
       - name: Build release zip from previous release + delta
         run: |
           set -e
-          gh release download all-versions-v414.0-sv-2 --pattern "xiangqi-crazy-rules-all-versions-v414.0-sv-2.zip" --dir /tmp/base --clobber
-          BASE=$(find /tmp/base -name '*.zip' | head -1)
-          echo "base=$BASE"
-          python3 - "$BASE" /tmp/delta.zip /tmp/release.zip <<'PY'
+          mkdir -p /tmp/base
+          curl -L --fail --retry 3 -o /tmp/base/sv2.zip "https://github.com/xqbtgz-html/xiangqi-crazy-rules/releases/download/all-versions-v414.0-sv-2/xiangqi-crazy-rules-all-versions-v414.0-sv-2.zip"
+          ls -l /tmp/base/sv2.zip /tmp/delta.zip
+          python3 - /tmp/base/sv2.zip /tmp/delta.zip /tmp/release.zip <<'PY'
           import sys, zipfile
           base, delta, out = sys.argv[1], sys.argv[2], sys.argv[3]
           with zipfile.ZipFile(base) as zb, zipfile.ZipFile(delta) as zd:
               dnames = set(zd.namelist())
+              print('base files', len(zb.namelist()), 'delta files', len(dnames))
               with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zo:
                   for info in zb.infolist():
                       if info.filename in dnames:
@@ -57,6 +58,7 @@ jobs:
                       zo.writestr(info, zd.read(info.filename))
           with zipfile.ZipFile(out) as z:
               names = z.namelist()
+              print('release files', len(names))
               assert len(names) == 157 and len(set(names)) == 157, (len(names), len(set(names)))
               assert sum(n.startswith('normal/') for n in names) == 76
               assert sum(n.startswith('remake/') for n in names) == 77
